@@ -20,6 +20,16 @@ Open <http://127.0.0.1:8000>. The page refreshes itself every 30 seconds.
 
 An API key is optional, because each page you have open makes 2 requests a minute and the MBTA allows 20 without one. To use a key, set `MBTA_API_KEY`.
 
+## Put it online
+
+The app runs on [Vercel](https://vercel.com)'s free plan, which is for non-commercial use.
+
+1. Sign in to Vercel with GitHub, open <https://vercel.com/new> and import this repository.
+2. Under **Environment Variables**, add `MBTA_API_KEY` with a free key from <https://api-v3.mbta.com>. The site works without one, but the MBTA's limit without a key is easier to reach online.
+3. Select **Deploy**.
+
+Vercel then updates the site each time `main` changes. `[tool.vercel]` in `pyproject.toml` tells it where the app is.
+
 ## Find a station, stop or bus route
 
 Type a name or number in the search box: `harvard`, `park st`, `mass ave`, `66` and `sl1` all work. A stop's page shows the next three trains, buses or ferries to each destination on each line, for up to two hours ahead. The MBTA often predicts less far ahead than that.
