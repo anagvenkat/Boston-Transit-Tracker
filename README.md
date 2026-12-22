@@ -27,7 +27,7 @@ For each train, the app takes the MBTA's predicted time at its next stop and sub
 - A train is late at 5 minutes or more.
 - Trains due in the next 30 minutes are shown, by whichever is earlier of their scheduled and predicted times. A train that should have left by now still appears even if it is running an hour behind.
 - Some trains have a prediction but no matching schedule. Their delay is shown as unknown and left out of the typical (median) delay.
-- Cancelled means a scheduled trip isn't running. The MBTA may be running extra, unscheduled trains in its place.
+- Cancelled means a scheduled trip isn't running. The MBTA may be running shuttle buses or extra trains instead.
 
 ## Code
 
