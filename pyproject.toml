@@ -18,6 +18,9 @@ dev = ["pytest", "ruff"]
 [tool.uv]
 package = false
 
+[tool.vercel]
+entrypoint = "train_delays.app:app"
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 
