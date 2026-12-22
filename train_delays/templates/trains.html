@@ -1,0 +1,44 @@
+{% macro updated(snapshot, failing) %}
+{% if snapshot and failing %}
+<p class="notice" role="status">The MBTA feed isn't responding. These times are from {{ snapshot.fetched_at|clock }}.</p>
+{% elif snapshot %}
+<p class="muted">Updated {{ snapshot.fetched_at|clock }}</p>
+{% else %}
+<p class="notice" role="status">The MBTA feed isn't responding, so there are no trains to show. This page will try again shortly.</p>
+{% endif %}
+{% endmacro %}
+
+{# At a single stop, every row has the same next stop, so that column is left out. #}
+{% macro table(trains, lines, at_stop=false) %}
+<div class="scroll">
+<table class="trains">
+  <thead><tr><th>Train</th>{% if not at_stop %}<th>Next stop</th>{% endif %}<th class="num scheduled">Scheduled</th><th class="num">Expected</th><th class="num">Delay</th></tr></thead>
+  <tbody>
+  {% for t in trains %}
+    {% set line = lines[t.line_id] %}
+    <tr>
+      <td>
+        <span class="badge" style="background: {{ line.color }}; color: {{ line.text_color }}">{{ line.name }}</span>
+        <span class="to">to {{ t.destination }}{% if t.number %} <span class="muted">({{ t.number }})</span>{% endif %}{% if at_stop and t.terminates %} <span class="muted">(ends here)</span>{% endif %}</span>
+      </td>
+      {% if not at_stop %}<td>{{ t.next_stop }}{% if t.departing %} <span class="muted">(departs)</span>{% endif %}</td>{% endif %}
+      <td class="num scheduled">{% if t.scheduled %}{{ t.scheduled|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
+      <td class="num">{% if t.expected and not t.cancelled %}{{ t.expected|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
+      <td class="num">
+        {%- if t.cancelled %}<strong class="late">Cancelled</strong>
+        {%- elif t.delay_minutes is none %}<span class="muted">{{ t.status or "Unknown" }}</span>
+        {%- elif t.is_late %}<strong class="late">{{ t.delay_minutes }} min</strong>
+        {%- elif t.delay_minutes > 0 %}{{ t.delay_minutes }} min
+        {%- elif t.delay_minutes < 0 %}{{ -t.delay_minutes }} min early
+        {%- else %}On time{% endif -%}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% macro delay_note(where) %}
+<p>Delay is the MBTA's predicted time {{ where }} minus the scheduled time there. A train counts as late at {{ late_minutes }} minutes or more. Delay is unknown when the MBTA hasn't matched a train to its schedule. Cancelled means a scheduled trip isn't running; the MBTA may be running shuttle buses or extra trains instead.</p>
+{% endmacro %}

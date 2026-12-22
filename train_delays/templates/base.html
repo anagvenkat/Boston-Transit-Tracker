@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Boston train delays{% endblock %}</title>
+  <link rel="stylesheet" href="/static/board.css">
+  {% block script %}<script src="/static/board.js" defer></script>{% endblock %}
+</head>
+<body>
+<div class="page">
+  <header>
+    <p class="site"><a href="/">Boston train delays</a></p>
+    <form class="search" action="/search" role="search">
+      <label for="q">Find a station</label>
+      <input id="q" name="q" type="search" list="stations" value="{{ query or '' }}" autocomplete="off" required>
+      <button>Search</button>
+      <datalist id="stations">
+        {% for stop in (catalog.stops.values() if catalog else [])|sort(attribute="name") %}<option value="{{ stop.name }}">{% endfor %}
+      </datalist>
+    </form>
+  </header>
+  {# board.js replaces only this element, so a search being typed survives a refresh. #}
+  <main id="board">
+  {% block main %}{% endblock %}
+  </main>
+  <footer class="muted">
+    {% block notes %}{% endblock %}
+    <p>Data from the <a href="https://www.mbta.com/developers/v3-api">MBTA V3 API</a>. This site is not run by the MBTA.</p>
+  </footer>
+</div>
+</body>
+</html>

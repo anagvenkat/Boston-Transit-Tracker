@@ -1,27 +1,8 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Boston train delays</title>
-  <link rel="stylesheet" href="/static/board.css">
-  <script src="/static/board.js" defer></script>
-</head>
-<body>
-<main id="board">
-  <header>
-    <h1>Boston train delays</h1>
-    {% if snapshot %}
-    <p class="muted">Updated {{ snapshot.fetched_at|clock }}</p>
-    {% endif %}
-  </header>
-
-  {% if failing and snapshot %}
-  <p class="notice" role="status">The MBTA feed isn't responding. These times are from {{ snapshot.fetched_at|clock }}.</p>
-  {% elif failing %}
-  <p class="notice" role="status">The MBTA feed isn't responding, so there are no trains to show. This page will try again shortly.</p>
-  {% endif %}
-
+{% extends "base.html" %}
+{% from "trains.html" import delay_note, table, updated with context %}
+{% block main %}
+  <h1>{{ selected.name if selected else "Every line" }}</h1>
+  {{ updated(snapshot, failing) }}
   {% if snapshot %}
   {% if not summaries %}
   <p>No trains are due in the next 30 minutes.</p>
@@ -49,44 +30,12 @@
     <h2 id="trains-heading">{{ selected.name if selected else "All trains" }}</h2>
     {% if selected %}<p><a href="/">Show all trains</a></p>{% endif %}
     {% if trains %}
-    <div class="scroll">
-    <table class="trains">
-      <thead><tr><th>Train</th><th>Next stop</th><th class="num">Scheduled</th><th class="num">Expected</th><th class="num">Delay</th></tr></thead>
-      <tbody>
-      {% for t in trains %}
-        {% set line = lines[t.line_id] %}
-        <tr>
-          <td>
-            <span class="badge" style="background: {{ line.color }}; color: {{ line.text_color }}">{{ line.name }}</span>
-            <span class="to">to {{ t.destination }}{% if t.number %} <span class="muted">({{ t.number }})</span>{% endif %}</span>
-          </td>
-          <td>{{ t.next_stop }}{% if t.departing %} <span class="muted">(departs)</span>{% endif %}</td>
-          <td class="num">{% if t.scheduled %}{{ t.scheduled|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
-          <td class="num">{% if t.expected and not t.cancelled %}{{ t.expected|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
-          <td class="num">
-            {%- if t.cancelled %}<strong class="late">Cancelled</strong>
-            {%- elif t.delay_minutes is none %}<span class="muted">{{ t.status or "Unknown" }}</span>
-            {%- elif t.is_late %}<strong class="late">{{ t.delay_minutes }} min</strong>
-            {%- elif t.delay_minutes > 0 %}{{ t.delay_minutes }} min
-            {%- elif t.delay_minutes < 0 %}{{ -t.delay_minutes }} min early
-            {%- else %}On time{% endif -%}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
+    {{ table(trains, catalog.lines) }}
     {% else %}
     <p>No {{ selected.name }} trains are due in the next 30 minutes.</p>
     {% endif %}
   </section>
   {% endif %}
   {% endif %}
-
-  <footer class="muted">
-    <p>Delay is the MBTA's predicted time at a train's next stop minus its scheduled time there. A train counts as late at {{ late_minutes }} minutes or more. Delay is unknown when the MBTA hasn't matched a train to its schedule. Cancelled means a scheduled trip isn't running; the MBTA may be running shuttle buses or extra trains instead.</p>
-    <p>Data from the <a href="https://www.mbta.com/developers/v3-api">MBTA V3 API</a>. This site is not run by the MBTA.</p>
-  </footer>
-</main>
-</body>
-</html>
+{% endblock %}
+{% block notes %}{{ delay_note("at a train's next stop") }}{% endblock %}

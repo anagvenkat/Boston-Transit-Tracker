@@ -3,7 +3,7 @@
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from statistics import median
 
 LATE_MINUTES = 5
@@ -31,6 +31,8 @@ class Train:
     expected: datetime | None
     departing: bool
     """True when the time shown is a departure, as at the first stop of a trip."""
+    terminates: bool
+    """True when next_stop is the end of the trip, so nobody can board there."""
     status: str
     cancelled: bool
 
@@ -69,8 +71,11 @@ def parse_lines(payload: dict) -> list[Line]:
     ]
 
 
-def parse_trains(payload: dict, now: datetime) -> list[Train]:
-    """Build one Train per trip that is running or due to start within HORIZON."""
+def parse_trains(payload: dict, now: datetime, horizon: timedelta = HORIZON) -> list[Train]:
+    """Build one Train per trip, at the first stop in the payload it has yet to leave.
+
+    Trains not due there within the horizon are left out.
+    """
     included = {(item["type"], item["id"]): item for item in payload.get("included", [])}
     by_trip = defaultdict(list)
     for prediction in payload["data"]:
@@ -82,7 +87,7 @@ def parse_trains(payload: dict, now: datetime) -> list[Train]:
         for prediction in predictions:
             train = _train_at_stop(trip_id, prediction, included)
             if train and _still_ahead(train, now):
-                if _within_horizon(train, now):
+                if _within_horizon(train, now, horizon):
                     trains.append(train)
                 break
     return trains
@@ -122,6 +127,25 @@ def worst_first(trains: Iterable[Train]) -> list[Train]:
     return sorted(trains, key=key)
 
 
+def next_departures(trains: Iterable[Train], per_destination: int = 3) -> list[Train]:
+    """The next few trains to each destination on each line, soonest first.
+
+    Cancelled trains are shown but don't use up a place, since nobody can catch them.
+    """
+
+    def due(train: Train) -> datetime:
+        return train.expected or train.scheduled or datetime.min.replace(tzinfo=UTC)
+
+    shown = []
+    counts = defaultdict(int)
+    for train in sorted(trains, key=due):
+        direction = (train.line_id, train.destination)
+        if counts[direction] < per_destination:
+            shown.append(train)
+            counts[direction] += not train.cancelled
+    return shown
+
+
 def _train_at_stop(trip_id: str, prediction: dict, included: dict) -> Train | None:
     attributes = prediction["attributes"]
     relationship = attributes["schedule_relationship"]
@@ -135,6 +159,7 @@ def _train_at_stop(trip_id: str, prediction: dict, included: dict) -> Train | No
     planned = schedule["attributes"] if schedule else {}
     trip = included.get(("trip", trip_id), {}).get("attributes", {})
     stop = included.get(("stop", _related_id(prediction, "stop")), {}).get("attributes", {})
+    times = attributes if has_time else planned
     departing, scheduled, expected = _comparable_times(attributes, planned)
     return Train(
         trip_id=trip_id,
@@ -145,6 +170,7 @@ def _train_at_stop(trip_id: str, prediction: dict, included: dict) -> Train | No
         scheduled=scheduled,
         expected=expected,
         departing=departing,
+        terminates=bool(times.get("arrival_time")) and not times.get("departure_time"),
         status=status,
         cancelled=cancelled,
     )
@@ -170,10 +196,10 @@ def _still_ahead(train: Train, now: datetime) -> bool:
     return True  # Only a status such as "Delayed": its scheduled time may already have passed.
 
 
-def _within_horizon(train: Train, now: datetime) -> bool:
+def _within_horizon(train: Train, now: datetime, horizon: timedelta) -> bool:
     # The earlier time is used so that a train running an hour late is not hidden.
     times = [t for t in (train.scheduled, train.expected) if t]
-    return not times or min(times) <= now + HORIZON
+    return not times or min(times) <= now + horizon
 
 
 def _time(attributes: dict, kind: str) -> datetime | None:

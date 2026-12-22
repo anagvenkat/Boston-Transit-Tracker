@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Search | Boston train delays{% endblock %}
+{% block script %}{% endblock %}
+{% block main %}
+  {% if missing %}
+  <h1>Station not found</h1>
+  <p>There is no station at this address. Search for it by name above.</p>
+  {% elif not (stops or lines) %}
+  <h1>No matches{% if query %} for “{{ query }}”{% endif %}</h1>
+  <p>Try fewer words, or just the start of the name.</p>
+  {% else %}
+  <h1>Matches for “{{ query }}”</h1>
+  {% if lines %}
+  <h2>Lines</h2>
+  <ul class="results">
+    {% for line in lines %}<li><a href="/?line={{ line.id|urlencode }}"><span class="swatch" style="background: {{ line.color }}"></span>{{ line.name }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if stops %}
+  <h2>Stations</h2>
+  <ul class="results">
+    {% for stop in stops %}<li><a href="/stop/{{ stop.id|urlencode }}">{{ stop.name }}</a> <span class="muted">{{ stop.summary }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if more %}<p class="muted">{{ more }} more not shown. Add another word to narrow it down.</p>{% endif %}
+  {% endif %}
+  {% endif %}
+{% endblock %}

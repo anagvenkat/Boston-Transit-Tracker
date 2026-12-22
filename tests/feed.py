@@ -30,6 +30,38 @@ def routes() -> dict:
     }
 
 
+def stops() -> dict:
+    stations = {
+        "place-pktrm": ("Park Street", "Boston", [0, 1]),
+        "place-sstat": ("South Station", "Boston", [1, 2]),
+        "place-harsq": ("Harvard", "Cambridge", [1]),
+        "place-hvard": ("Harvard Avenue", "Boston", [0]),
+        "place-stndy": ("South Street", "Boston", [0]),
+        "place-state": ("State", "Boston", [1]),
+        "place-jfk": ("JFK/UMass", "Boston", [1, 2]),
+    }
+    return {
+        "data": [
+            {
+                "id": f"{id}-{type}",
+                "type": "stop",
+                "attributes": {"name": name, "municipality": town, "vehicle_type": type},
+                "relationships": {"parent_station": {"data": {"type": "stop", "id": id}}},
+            }
+            for id, (name, town, types) in stations.items()
+            for type in types
+        ],
+        "included": [
+            {
+                "id": id,
+                "type": "stop",
+                "attributes": {"name": name, "municipality": town, "vehicle_type": None},
+            }
+            for id, (name, town, _) in stations.items()
+        ],
+    }
+
+
 def stop_call(
     trip="t1", seq=1, route="Red", arr=None, dep=None, sched_arr=None, sched_dep=None,
     relationship=None, status=None, stop="Park Street", headsign="Alewife", name="",
