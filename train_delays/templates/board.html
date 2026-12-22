@@ -1,48 +1,58 @@
 {% extends "base.html" %}
-{% from "trips.html" import delay_note, table, updated with context %}
+{% from "trips.html" import delay_note, minutes, outage, stripes, table, updated with context %}
 {% block main %}
-  <h1>{{ selected.name if selected else "Trains and ferries" }}</h1>
-  {% if selected and selected.route %}<p>{{ selected.route }}</p>{% endif %}
-  {{ updated(snapshot, failing) }}
-  {% if snapshot %}
-  {% if selected and selected.is_bus %}
-  {% if trips %}
-  {{ table(trips, catalog.lines) }}
+<div class="sign">
+  {% if late %}
+  <h1>{{ late }} of {{ compared }} trips {{ "is" if late == 1 else "are" }} running late</h1>
+  {% elif compared %}
+  <h1>No trips are running late</h1>
   {% else %}
-  <p>No {{ selected.name }} buses are due in the next 30 minutes.</p>
+  <h1>Trains and ferries</h1>
   {% endif %}
-  {% elif not summaries %}
+  {% if cancelled %}<p>{{ cancelled }} more {{ "is" if cancelled == 1 else "are" }} cancelled.</p>{% endif %}
+  {{ updated(snapshot) }}
+</div>
+{{ stripes(catalog.main_lines if catalog else []) }}
+<div class="content">
+  {{ outage(snapshot, failing) }}
+  {% if snapshot and not summaries %}
   <p>No trains or ferries are due in the next 30 minutes.</p>
-  {% else %}
+  {% elif snapshot %}
   <section aria-labelledby="lines-heading">
-    <h2 id="lines-heading">Lines</h2>
-    <div class="scroll">
-    <table class="lines">
-      <thead><tr><th>Line</th><th class="num">Trips</th><th class="num">Late</th><th class="num">Typical delay</th></tr></thead>
+    <h2 id="lines-heading">How late each line is running</h2>
+    <table class="lines" style="--late-from: {{ late_minutes|across }}%">
+      <thead><tr>
+        <th class="name">Line</th>
+        <th class="spread"><div class="axis" aria-label="Minutes late">
+          <span style="left: {{ 0|across }}%">On time</span>
+          {% for tick in (10, 20) %}<span style="left: {{ tick|across }}%">{{ tick }}</span>{% endfor %}
+          <span style="left: 100%">30+ min</span>
+        </div></th>
+        <th class="num">Trips</th><th class="num">Late</th><th class="num">Typical</th>
+      </tr></thead>
       <tbody>
       {% for s in summaries %}
-        <tr{% if selected and selected.id == s.line.id %} class="selected"{% endif %}>
-          <td><a href="/?line={{ s.line.id|urlencode }}"><span class="swatch" style="background: {{ s.line.color }}"></span>{{ s.line.name }}</a></td>
+        <tr>
+          <td class="name"><a href="/?line={{ s.line.id|urlencode }}"><span class="swatch" style="background: {{ s.line.color }}"></span>{{ s.line.name }}</a></td>
+          <td class="spread"><div class="plot">
+            {% for delay, count in s.delays|dictsort(by="value", reverse=true) %}<span class="dot" title="{{ count }} {{ "trip" if count == 1 else "trips" }}: {{ minutes(delay) }}" style="left: {{ delay|across }}%; width: {{ count|dot_size }}px; height: {{ count|dot_size }}px; background: {{ s.line.color }}"></span>
+            {% endfor %}
+          </div></td>
           <td class="num">{{ s.trips }}{% if s.cancelled %} <span class="late block">{{ s.cancelled }} cancelled</span>{% endif %}</td>
           <td class="num">{% if s.compared %}<span{% if s.late %} class="late"{% endif %}>{{ s.late }}</span>{% else %}<span class="muted">Unknown</span>{% endif %}</td>
-          <td class="num">{% if s.median_delay is none %}<span class="muted">Unknown</span>{% elif s.median_delay > 0 %}{{ s.median_delay }} min{% elif s.median_delay < 0 %}{{ -s.median_delay }} min early{% else %}None{% endif %}</td>
+          <td class="num">{% if s.median_delay is none %}<span class="muted">Unknown</span>{% else %}{{ minutes(s.median_delay) }}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
-    </div>
+    <p class="muted">Each dot is a delay, and bigger dots are more trips. The shaded side is late.</p>
   </section>
 
   <section aria-labelledby="trips-heading">
-    <h2 id="trips-heading">{{ selected.name if selected else "All trains and ferries" }}</h2>
-    {% if selected %}<p><a href="/">Show all trains and ferries</a></p>{% endif %}
-    {% if trips %}
-    {{ table(trips, catalog.lines) }}
-    {% else %}
-    <p>No {{ selected.name }} {{ selected.vehicles }} are due in the next 30 minutes.</p>
-    {% endif %}
+    <h2 id="trips-heading">Every trip, latest first</h2>
+    {{ table(trips, catalog.lines, snapshot.fetched_at) }}
   </section>
   {% endif %}
-  {% endif %}
+</div>
 {% endblock %}
 {% block notes %}{{ delay_note("at the next stop") }}{% endblock %}

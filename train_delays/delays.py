@@ -1,13 +1,13 @@
 """Turn MBTA predictions into one row per trip, with its delay at its next stop."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from statistics import median
 
 LATE_MINUTES = 5
-BUS, FERRY = 3, 4  # GTFS route types
+BUS = 3  # The GTFS route type
 HORIZON = timedelta(minutes=30)
 # A vehicle waiting at a stop keeps its prediction for a moment after the predicted time.
 JUST_LEFT = timedelta(seconds=30)
@@ -29,10 +29,6 @@ class Line:
     @property
     def is_bus(self) -> bool:
         return self.type == BUS
-
-    @property
-    def vehicles(self) -> str:
-        return {BUS: "buses", FERRY: "ferries"}.get(self.type, "trains")
 
 
 @dataclass(frozen=True)
@@ -71,6 +67,8 @@ class LineSummary:
     late: int
     cancelled: int
     median_delay: int | None
+    delays: dict[int, int]
+    """How many trips are running each number of minutes late."""
 
 
 def parse_lines(payload: dict) -> list[Line]:
@@ -139,6 +137,7 @@ def summarize(lines: Iterable[Line], trips: Iterable[Trip]) -> list[LineSummary]
                 late=sum(t.is_late for t in on_line),
                 cancelled=sum(t.cancelled for t in on_line),
                 median_delay=round(median(delays)) if delays else None,
+                delays=dict(sorted(Counter(delays).items())),
             )
         )
     return summaries

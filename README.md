@@ -24,6 +24,8 @@ An API key is optional, because each page you have open makes 2 requests a minut
 
 Type a name or number in the search box: `harvard`, `park st`, `mass ave`, `66` and `sl1` all work. A stop's page shows the next three trains, buses or ferries to each destination on each line, for up to two hours ahead. The MBTA often predicts less far ahead than that.
 
+The main page draws a dot for each delay on every line. Bigger dots are more trips, and the shaded side is late.
+
 ## How delay is measured
 
 For each trip, the app takes the MBTA's predicted time at its next stop and subtracts the scheduled time at that stop. Arrivals are only compared with arrivals, and departures with departures.
@@ -42,6 +44,8 @@ Buses have no all-routes delay table. That would mean downloading about 18 MB of
 - `train_delays/places.py` lists the stations and stops, and searches by name.
 - `train_delays/mbta.py` fetches each page's predictions from the MBTA at most once every 30 seconds, and keeps the last good data if the MBTA stops responding.
 - `train_delays/app.py` serves the pages.
+
+The typeface is [Inter](https://rsms.me/inter/), under the SIL Open Font License in `train_delays/static/fonts/`.
 
 ## Test it
 

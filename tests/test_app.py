@@ -205,3 +205,19 @@ def test_bus_stop_asks_for_both_sides_of_the_street(site, mbta):
     site.get("/stop/62")
     [query] = mbta.boards_requested()
     assert query["filter[stop]"] == "62,63"
+
+
+def test_headline_counts_late_trips(site):
+    page = site.get("/").text
+    assert "1 of 2 trips is running late" in page
+    assert 'title="1 trip: 7 min"' in page
+
+
+def test_line_with_nothing_running_says_so(site):
+    assert "Nothing is due on the Charlestown Ferry" in site.get("/?line=Boat-F4").text
+
+
+def test_station_page_counts_down(site):
+    page = site.get("/stop/place-pktrm").text
+    assert "9 min" in page
+    assert "3 min" in page

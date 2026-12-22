@@ -1,36 +1,44 @@
-{% macro updated(snapshot, failing) %}
+{% macro updated(snapshot) %}
+{% if snapshot %}<p class="quiet">Updated {{ snapshot.fetched_at|clock }}</p>{% endif %}
+{% endmacro %}
+
+{% macro outage(snapshot, failing) %}
 {% if snapshot and failing %}
 <p class="notice" role="status">The MBTA feed isn't responding. These times are from {{ snapshot.fetched_at|clock }}.</p>
-{% elif snapshot %}
-<p class="muted">Updated {{ snapshot.fetched_at|clock }}</p>
-{% else %}
-<p class="notice" role="status">The MBTA feed isn't responding, so there are nothing to show. This page will try again shortly.</p>
+{% elif not snapshot %}
+<p class="notice" role="status">The MBTA feed isn't responding, so there is nothing to show. This page will try again shortly.</p>
 {% endif %}
 {% endmacro %}
 
-{# At a single stop, every row has the same next stop, so that column is left out. #}
-{% macro table(trips, lines, at_stop=false) %}
+{% macro stripes(lines) %}
+<div class="stripes" aria-hidden="true">{% for color in lines|map(attribute="color")|unique %}<span style="background: {{ color }}"></span>{% endfor %}</div>
+{% endmacro %}
+
+{% macro minutes(delay) %}
+{%- if delay > 0 %}{{ delay }} min{% elif delay < 0 %}{{ -delay }} min early{% else %}On time{% endif -%}
+{% endmacro %}
+
+{# At a single stop, the time until each trip leads and the next stop is left out. #}
+{% macro table(trips, lines, now, at_stop=false, badges=true) %}
 <div class="scroll">
 <table class="trips">
-  <thead><tr><th>Trip</th>{% if not at_stop %}<th>Next stop</th>{% endif %}<th class="num scheduled">Scheduled</th><th class="num">Expected</th><th class="num">Delay</th></tr></thead>
+  <thead><tr>{% if at_stop %}<th class="due">Due</th>{% endif %}<th>Trip</th>{% if not at_stop %}<th class="next">Next stop</th>{% endif %}<th class="num scheduled">Scheduled</th><th class="num expected">Expected</th><th class="num">Delay</th></tr></thead>
   <tbody>
   {% for t in trips %}
     {% set line = lines[t.line_id] %}
     <tr>
+      {% if at_stop %}<td class="due">{% if t.expected and not t.cancelled %}{{ t.expected|until(now) }}{% else %}<span class="muted" aria-label="Unknown">–</span>{% endif %}</td>{% endif %}
       <td>
-        <span class="badge" style="background: {{ line.color }}; color: {{ line.text_color }}">{{ line.name }}</span>
+        {% if badges %}<span class="badge" style="background: {{ line.color }}; color: {{ line.text_color }}">{{ line.name }}</span>{% endif %}
         <span class="to">to {{ t.destination }}{% if t.number %} <span class="muted">({{ t.number }})</span>{% endif %}{% if at_stop and t.terminates %} <span class="muted">(ends here)</span>{% endif %}</span>
       </td>
-      {% if not at_stop %}<td>{{ t.next_stop }}{% if t.departing %} <span class="muted">(departs)</span>{% endif %}</td>{% endif %}
+      {% if not at_stop %}<td class="next">{{ t.next_stop }}{% if t.departing %} <span class="muted">(departs)</span>{% endif %}</td>{% endif %}
       <td class="num scheduled">{% if t.scheduled %}{{ t.scheduled|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
-      <td class="num">{% if t.expected and not t.cancelled %}{{ t.expected|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
+      <td class="num expected">{% if t.expected and not t.cancelled %}{{ t.expected|clock }}{% else %}<span class="muted">None</span>{% endif %}</td>
       <td class="num">
-        {%- if t.cancelled %}<strong class="late">Cancelled</strong>
+        {%- if t.cancelled %}<span class="delay late">Cancelled</span>
         {%- elif t.delay_minutes is none %}<span class="muted">{{ t.status or "Unknown" }}</span>
-        {%- elif t.is_late %}<strong class="late">{{ t.delay_minutes }} min</strong>
-        {%- elif t.delay_minutes > 0 %}{{ t.delay_minutes }} min
-        {%- elif t.delay_minutes < 0 %}{{ -t.delay_minutes }} min early
-        {%- else %}On time{% endif -%}
+        {%- else %}<span class="delay{% if t.is_late %} late{% endif %}">{{ minutes(t.delay_minutes) }}</span>{% endif -%}
       </td>
     </tr>
   {% endfor %}

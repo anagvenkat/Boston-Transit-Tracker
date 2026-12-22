@@ -2,8 +2,12 @@
 {% block title %}Buses | Boston transit delays{% endblock %}
 {% block script %}{% endblock %}
 {% block main %}
+<div class="sign">
   <h1>Buses</h1>
   <p>Pick a route to see how its buses are running, or search for a stop above.</p>
+</div>
+<div class="stripes" aria-hidden="true"><span style="background: #ffc72c"></span></div>
+<div class="content">
   {% for title, routes in groups.items() if routes %}
   <h2>{{ title }}</h2>
   <ul class="results routes">
@@ -11,4 +15,5 @@
     {% endfor %}
   </ul>
   {% endfor %}
+</div>
 {% endblock %}

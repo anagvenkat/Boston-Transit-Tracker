@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime
+from math import sqrt
 from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -18,6 +19,7 @@ from train_delays.places import Stop, exact, search
 HERE = Path(__file__).parent
 BOSTON = ZoneInfo("America/New_York")
 MAX_RESULTS = 30
+CHART_MINUTES = (-5, 30)
 
 templates = Jinja2Templates(directory=HERE / "templates")
 
@@ -27,8 +29,33 @@ def clock(time: datetime) -> str:
     return time.astimezone(BOSTON).strftime("%I:%M %p").lstrip("0")
 
 
-templates.env.filters["clock"] = clock
-templates.env.globals["late_minutes"] = LATE_MINUTES
+def minutes_until(time: datetime, now: datetime) -> str:
+    minutes = int((time - now).total_seconds() // 60)
+    return f"{minutes} min" if minutes > 0 else "Now"
+
+
+def across(delay: int) -> float:
+    """Where a delay sits on the dot chart, as a percentage. Delays past the ends sit on them."""
+    first, last = CHART_MINUTES
+    return round(100 * (min(max(delay, first), last) - first) / (last - first), 1)
+
+
+def dot_size(trips: int) -> float:
+    """A dot's width in pixels, with its area in proportion to its trips."""
+    return round(min(9 * sqrt(trips), 30), 1)
+
+
+templates.env.filters |= {
+    "clock": clock,
+    "until": minutes_until,
+    "across": across,
+    "dot_size": dot_size,
+}
+templates.env.globals |= {
+    "late_minutes": LATE_MINUTES,
+    # In the address of each static file, so browsers never pair a new page with old styles.
+    "version": int(max(file.stat().st_mtime for file in (HERE / "static").iterdir())),
+}
 
 
 @asynccontextmanager
@@ -54,16 +81,23 @@ async def board(request: Request, line: str = ""):
     source = feed.lines([selected] if selected and selected.is_bus else catalog.main_lines)
     snapshot = await source.latest()
     trips = snapshot.trips if snapshot else []
+    summaries = summarize([selected] if selected else catalog.main_lines, trips)
     context = {
         "catalog": catalog,
         "snapshot": snapshot,
         "failing": source.failing,
         "selected": selected,
-        "summaries": summarize(catalog.main_lines, trips),
+        "summaries": summaries,
+        "late": sum(s.late for s in summaries),
+        "compared": sum(s.compared for s in summaries),
+        "cancelled": sum(s.cancelled for s in summaries),
         "trips": worst_first(t for t in trips if selected is None or t.line_id == selected.id),
     }
     return templates.TemplateResponse(
-        request, "board.html", context, status_code=200 if snapshot else 503
+        request,
+        "line.html" if selected else "board.html",
+        context,
+        status_code=200 if snapshot else 503,
     )
 
 
@@ -95,15 +129,16 @@ async def stop_board(request: Request, stop_id: str):
         return templates.TemplateResponse(request, "search.html", context, status_code=404)
     source = feed.stop(stop)
     snapshot = await source.latest()
+    # The MBTA can add a line before the catalog is next refreshed.
+    known = [t for t in (snapshot.trips if snapshot else []) if t.line_id in catalog.lines]
+    serving = {t.line_id for t in known}
     context = {
         "catalog": catalog,
         "snapshot": snapshot,
         "failing": source.failing,
         "stop": stop,
-        # The MBTA can add a line before the catalog is next refreshed.
-        "trips": next_departures(
-            t for t in (snapshot.trips if snapshot else []) if t.line_id in catalog.lines
-        ),
+        "here": [line for id, line in catalog.lines.items() if id in serving],
+        "trips": next_departures(known),
     }
     return templates.TemplateResponse(
         request, "stop.html", context, status_code=200 if snapshot else 503

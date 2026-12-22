@@ -4,31 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Boston transit delays{% endblock %}</title>
-  <link rel="stylesheet" href="/static/board.css">
-  {% block script %}<script src="/static/board.js" defer></script>{% endblock %}
+  <link rel="stylesheet" href="/static/board.css?v={{ version }}">
+  {% block script %}<script src="/static/board.js?v={{ version }}" defer></script>{% endblock %}
 </head>
 <body>
-<div class="page">
-  <header>
-    <p class="site"><a href="/">Boston transit delays</a></p>
-    <nav><a href="/">Trains and ferries</a> <a href="/buses">Buses</a></nav>
-    <form class="search" action="/search" role="search">
-      <label for="q">Find a station, stop or bus route</label>
-      <input id="q" name="q" type="search" list="stations" value="{{ query or '' }}" autocomplete="off" required>
-      <button>Search</button>
-      <datalist id="stations">
-        {% for stop in (catalog.stations if catalog else [])|sort(attribute="name") %}<option value="{{ stop.name }}">{% endfor %}
-      </datalist>
-    </form>
-  </header>
-  {# board.js replaces only this element, so a search being typed survives a refresh. #}
-  <main id="board">
-  {% block main %}{% endblock %}
-  </main>
-  <footer class="muted">
-    {% block notes %}{% endblock %}
-    <p>Data from the <a href="https://www.mbta.com/developers/v3-api">MBTA V3 API</a>. This site is not run by the MBTA.</p>
-  </footer>
-</div>
+<header>
+  <a class="site" href="/">Boston transit delays</a>
+  <nav>
+    <a href="/"{% if request.url.path == "/" and not (selected and selected.is_bus) %} aria-current="page"{% endif %}>Trains and ferries</a>
+    <a href="/buses"{% if request.url.path == "/buses" or (selected and selected.is_bus) %} aria-current="page"{% endif %}>Buses</a>
+  </nav>
+  <form class="search" action="/search" role="search">
+    <label class="hidden" for="q">Find a station, stop or bus route</label>
+    <input id="q" name="q" type="search" list="stations" placeholder="Station, stop or bus route" value="{{ query or '' }}" autocomplete="off" required>
+    <button>Search</button>
+    <datalist id="stations">
+      {% for stop in (catalog.stations if catalog else [])|sort(attribute="name") %}<option value="{{ stop.name }}">{% endfor %}
+    </datalist>
+  </form>
+</header>
+{# board.js replaces only this element, so a search being typed survives a refresh. #}
+<main id="board">
+{% block main %}{% endblock %}
+</main>
+<footer>
+  {% block notes %}{% endblock %}
+  <p>Data from the <a href="https://www.mbta.com/developers/v3-api">MBTA V3 API</a>. This site is not run by the MBTA.</p>
+</footer>
 </body>
 </html>
