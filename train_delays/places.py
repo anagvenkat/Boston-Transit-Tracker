@@ -1,11 +1,12 @@
-"""The stations riders can look up, and the search that finds them by name."""
+"""The stations and stops riders can look up, and the search that finds them by name."""
 
 import re
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
-MODES = {0: "Subway", 1: "Subway", 2: "Commuter rail"}  # By GTFS route type
+MODES = {0: "Subway", 1: "Subway", 2: "Commuter rail", 3: "Bus", 4: "Ferry"}  # By GTFS route type
 
 SHORT = {
     "street": "st",
@@ -17,8 +18,11 @@ SHORT = {
     "center": "ctr",
     "centre": "ctr",
 }
+# Two sides of a street share a name, but so do a few corners miles apart. This is about 300 m.
+NEARBY_DEGREES = 0.003
+
 # Words people add or leave out: "Harvard Sq" and "Harvard station" both mean Harvard.
-OPTIONAL = {"station", "stop", "sq", "line", "at", "and", "opp"}
+OPTIONAL = {"station", "stop", "sq", "line", "route", "bus", "at", "and", "opp"}
 
 
 class Named(Protocol):
@@ -32,6 +36,12 @@ class Stop:
     name: str
     town: str
     modes: tuple[str, ...]
+    ids: tuple[str, ...]
+    """What to ask the MBTA for: a station, or the bus stops on each side of a street."""
+
+    @property
+    def bus_only(self) -> bool:
+        return self.modes == ("Bus",)
 
     @property
     def summary(self) -> str:
@@ -39,22 +49,43 @@ class Stop:
 
 
 def parse_stops(payload: dict) -> list[Stop]:
-    """Merge the platforms of each station into one Stop."""
-    stations = {item["id"]: item["attributes"] for item in payload.get("included", [])}
-    modes: dict[str, set[int]] = {}
-    for platform in payload["data"]:
-        parent = platform["relationships"]["parent_station"]["data"]
+    """Merge the platforms of each station, and the same-named bus stops at each corner."""
+    stations = {item["id"]: item for item in payload.get("included", [])}
+    platforms = defaultdict(list)
+    corners = defaultdict(list)
+    for item in payload["data"]:
+        parent = item["relationships"]["parent_station"]["data"]
         if parent and parent["id"] in stations:
-            modes.setdefault(parent["id"], set()).add(platform["attributes"]["vehicle_type"])
+            platforms[parent["id"]].append(item)
+        else:
+            attributes = item["attributes"]
+            groups = corners[attributes["name"], attributes["municipality"]]
+            group = next((group for group in groups if _near(group[0], item)), None)
+            if group:
+                group.append(item)
+            else:
+                groups.append([item])
     return [
-        Stop(
-            id=id,
-            name=stations[id]["name"],
-            town=stations[id]["municipality"] or "",
-            modes=mode_names(types),
-        )
-        for id, types in modes.items()
+        *(_stop([stations[id]], served_by=items) for id, items in platforms.items()),
+        *(_stop(group, served_by=group) for groups in corners.values() for group in groups),
     ]
+
+
+def _stop(items: list[dict], served_by: list[dict]) -> Stop:
+    return Stop(
+        id=items[0]["id"],
+        name=items[0]["attributes"]["name"],
+        town=items[0]["attributes"]["municipality"] or "",
+        modes=mode_names(item["attributes"]["vehicle_type"] for item in served_by),
+        ids=tuple(item["id"] for item in items),
+    )
+
+
+def _near(a: dict, b: dict) -> bool:
+    return all(
+        abs(a["attributes"][axis] - b["attributes"][axis]) < NEARBY_DEGREES
+        for axis in ("latitude", "longitude")
+    )
 
 
 def mode_names(types: Iterable[int | None]) -> tuple[str, ...]:
@@ -73,8 +104,9 @@ def search[T: Named](query: str, places: Iterable[T]) -> list[T]:
         words = _words(place.name)
         if all(_in(word, words) for word in needed):
             missing = sum(not _in(word, words) for word in wanted)
+            partial = sum(not _in(word, words, whole=True) for word in needed)
             starts = _in(needed[0], words[:1])
-            found.append(((missing, not starts, len(words), place.name), place))
+            found.append(((missing, partial, not starts, len(words), place.name), place))
     return [place for _, place in sorted(found, key=lambda item: item[0])]
 
 
@@ -101,8 +133,8 @@ def _essential(words: list[str]) -> list[str]:
     return [word for word in words if SHORT.get(word, word) not in OPTIONAL] or words
 
 
-def _in(wanted: str, words: list[str]) -> bool:
+def _in(wanted: str, words: list[str], whole: bool = False) -> bool:
     short = SHORT.get(wanted, wanted)
     if short in SHORT.values():  # "st" means Street, not the start of State.
         return short in _short(words)
-    return any(word.startswith(wanted) for word in words)
+    return wanted in words or (not whole and any(word.startswith(wanted) for word in words))

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% from "trains.html" import delay_note, table, updated with context %}
-{% block title %}{{ stop.name }} | Boston train delays{% endblock %}
+{% from "trips.html" import delay_note, table, updated with context %}
+{% block title %}{{ stop.name }} | Boston transit delays{% endblock %}
 {% block main %}
   <h1>{{ stop.name }}</h1>
   <p class="muted">{{ stop.summary }}</p>
   {{ updated(snapshot, failing) }}
-  {% if trains %}
-  {{ table(trains, catalog.lines, at_stop=true) }}
-  <p class="muted">Up to three trains are shown for each destination on each line.</p>
+  {% if trips %}
+  {{ table(trips, catalog.lines, at_stop=true) }}
+  <p class="muted">Up to three trips are shown for each destination on each line.</p>
   {% elif snapshot %}
-  <p>The MBTA isn't predicting any trains here in the next two hours. Its <a href="https://www.mbta.com/stops/{{ stop.id|urlencode }}">page for this station</a> has the timetable.</p>
+  <p>The MBTA isn't predicting anything here in the next two hours. Its <a href="https://www.mbta.com/stops/{{ stop.id|urlencode }}">page for this stop</a> has the timetable.</p>
   {% endif %}
 {% endblock %}
-{% block notes %}{{ delay_note("at this station") }}{% endblock %}
+{% block notes %}{{ delay_note("at this stop") }}{% endblock %}

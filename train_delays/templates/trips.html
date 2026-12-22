@@ -4,17 +4,17 @@
 {% elif snapshot %}
 <p class="muted">Updated {{ snapshot.fetched_at|clock }}</p>
 {% else %}
-<p class="notice" role="status">The MBTA feed isn't responding, so there are no trains to show. This page will try again shortly.</p>
+<p class="notice" role="status">The MBTA feed isn't responding, so there are nothing to show. This page will try again shortly.</p>
 {% endif %}
 {% endmacro %}
 
 {# At a single stop, every row has the same next stop, so that column is left out. #}
-{% macro table(trains, lines, at_stop=false) %}
+{% macro table(trips, lines, at_stop=false) %}
 <div class="scroll">
-<table class="trains">
-  <thead><tr><th>Train</th>{% if not at_stop %}<th>Next stop</th>{% endif %}<th class="num scheduled">Scheduled</th><th class="num">Expected</th><th class="num">Delay</th></tr></thead>
+<table class="trips">
+  <thead><tr><th>Trip</th>{% if not at_stop %}<th>Next stop</th>{% endif %}<th class="num scheduled">Scheduled</th><th class="num">Expected</th><th class="num">Delay</th></tr></thead>
   <tbody>
-  {% for t in trains %}
+  {% for t in trips %}
     {% set line = lines[t.line_id] %}
     <tr>
       <td>
@@ -40,5 +40,5 @@
 {% endmacro %}
 
 {% macro delay_note(where) %}
-<p>Delay is the MBTA's predicted time {{ where }} minus the scheduled time there. A train counts as late at {{ late_minutes }} minutes or more. Delay is unknown when the MBTA hasn't matched a train to its schedule. Cancelled means a scheduled trip isn't running; the MBTA may be running shuttle buses or extra trains instead.</p>
+<p>Delay is the MBTA's predicted time {{ where }} minus the scheduled time there. A trip counts as late at {{ late_minutes }} minutes or more. Delay is unknown when the MBTA hasn't matched a trip to its schedule. Cancelled means a scheduled trip isn't running; the MBTA may be running shuttle buses or extra trains instead.</p>
 {% endmacro %}

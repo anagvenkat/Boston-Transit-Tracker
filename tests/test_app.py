@@ -74,7 +74,7 @@ def test_line_filter(site):
 def test_predictions_are_requested_for_every_line(site, mbta):
     site.get("/")
     [query] = mbta.boards_requested()
-    assert query["filter[route]"] == "Red,CR-Worcester"
+    assert query["filter[route]"] == "Red,CR-Worcester,Boat-F4"
     assert query["include"] == "schedule,stop,trip"
 
 
@@ -111,7 +111,7 @@ def test_outage_with_nothing_to_show(site, mbta):
     mbta.up = False
     page = site.get("/")
     assert page.status_code == 503
-    assert "no trains to show" in page.text
+    assert "nothing to show" in page.text
 
 
 def test_recovers_within_30_seconds_of_an_outage_at_startup(site, mbta):
@@ -154,6 +154,10 @@ def test_unknown_station_is_never_sent_to_the_mbta(site, mbta):
         ("harvard", "/stop/place-harsq"),
         ("umass", "/stop/place-jfk"),
         ("red line", "/?line=Red"),
+        ("1", "/?line=1"),
+        ("1 bus", "/?line=1"),
+        ("sl1", "/?line=741"),
+        ("harvard park", "/stop/187"),
     ],
 )
 def test_search_goes_straight_to_a_clear_match(site, query, url):
@@ -174,3 +178,30 @@ def test_search_without_matches(site, query):
     assert page.status_code == 200
     assert "No matches" in page.text
     assert "<script>alert" not in page.text
+
+
+def test_stations_are_listed_before_bus_stops(site):
+    page = site.get("/search?q=har").text
+    assert page.index("/stop/place-hvard") < page.index("/stop/187")
+
+
+def test_bus_route_asks_only_for_that_route(site, mbta):
+    page = site.get("/?line=1")
+    assert page.status_code == 200
+    assert "Harvard Square - Nubian Station" in page.text
+    [query] = mbta.boards_requested()
+    assert query["filter[route]"] == "1"
+
+
+def test_bus_routes_are_listed(site, mbta):
+    page = site.get("/buses").text
+    for name in ("Silver Line SL1", "Route 1", "CT3"):
+        assert name in page
+    assert "Red Line" not in page
+    assert mbta.boards_requested() == []
+
+
+def test_bus_stop_asks_for_both_sides_of_the_street(site, mbta):
+    site.get("/stop/62")
+    [query] = mbta.boards_requested()
+    assert query["filter[stop]"] == "62,63"

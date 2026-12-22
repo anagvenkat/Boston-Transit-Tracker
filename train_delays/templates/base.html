@@ -3,20 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Boston train delays{% endblock %}</title>
+  <title>{% block title %}Boston transit delays{% endblock %}</title>
   <link rel="stylesheet" href="/static/board.css">
   {% block script %}<script src="/static/board.js" defer></script>{% endblock %}
 </head>
 <body>
 <div class="page">
   <header>
-    <p class="site"><a href="/">Boston train delays</a></p>
+    <p class="site"><a href="/">Boston transit delays</a></p>
+    <nav><a href="/">Trains and ferries</a> <a href="/buses">Buses</a></nav>
     <form class="search" action="/search" role="search">
-      <label for="q">Find a station</label>
+      <label for="q">Find a station, stop or bus route</label>
       <input id="q" name="q" type="search" list="stations" value="{{ query or '' }}" autocomplete="off" required>
       <button>Search</button>
       <datalist id="stations">
-        {% for stop in (catalog.stops.values() if catalog else [])|sort(attribute="name") %}<option value="{{ stop.name }}">{% endfor %}
+        {% for stop in (catalog.stations if catalog else [])|sort(attribute="name") %}<option value="{{ stop.name }}">{% endfor %}
       </datalist>
     </form>
   </header>

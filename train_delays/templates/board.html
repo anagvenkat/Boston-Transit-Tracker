@@ -1,22 +1,29 @@
 {% extends "base.html" %}
-{% from "trains.html" import delay_note, table, updated with context %}
+{% from "trips.html" import delay_note, table, updated with context %}
 {% block main %}
-  <h1>{{ selected.name if selected else "Every line" }}</h1>
+  <h1>{{ selected.name if selected else "Trains and ferries" }}</h1>
+  {% if selected and selected.route %}<p>{{ selected.route }}</p>{% endif %}
   {{ updated(snapshot, failing) }}
   {% if snapshot %}
-  {% if not summaries %}
-  <p>No trains are due in the next 30 minutes.</p>
+  {% if selected and selected.is_bus %}
+  {% if trips %}
+  {{ table(trips, catalog.lines) }}
+  {% else %}
+  <p>No {{ selected.name }} buses are due in the next 30 minutes.</p>
+  {% endif %}
+  {% elif not summaries %}
+  <p>No trains or ferries are due in the next 30 minutes.</p>
   {% else %}
   <section aria-labelledby="lines-heading">
     <h2 id="lines-heading">Lines</h2>
     <div class="scroll">
     <table class="lines">
-      <thead><tr><th>Line</th><th class="num">Trains</th><th class="num">Late</th><th class="num">Typical delay</th></tr></thead>
+      <thead><tr><th>Line</th><th class="num">Trips</th><th class="num">Late</th><th class="num">Typical delay</th></tr></thead>
       <tbody>
       {% for s in summaries %}
         <tr{% if selected and selected.id == s.line.id %} class="selected"{% endif %}>
           <td><a href="/?line={{ s.line.id|urlencode }}"><span class="swatch" style="background: {{ s.line.color }}"></span>{{ s.line.name }}</a></td>
-          <td class="num">{{ s.trains }}{% if s.cancelled %} <span class="late block">{{ s.cancelled }} cancelled</span>{% endif %}</td>
+          <td class="num">{{ s.trips }}{% if s.cancelled %} <span class="late block">{{ s.cancelled }} cancelled</span>{% endif %}</td>
           <td class="num">{% if s.compared %}<span{% if s.late %} class="late"{% endif %}>{{ s.late }}</span>{% else %}<span class="muted">Unknown</span>{% endif %}</td>
           <td class="num">{% if s.median_delay is none %}<span class="muted">Unknown</span>{% elif s.median_delay > 0 %}{{ s.median_delay }} min{% elif s.median_delay < 0 %}{{ -s.median_delay }} min early{% else %}None{% endif %}</td>
         </tr>
@@ -26,16 +33,16 @@
     </div>
   </section>
 
-  <section aria-labelledby="trains-heading">
-    <h2 id="trains-heading">{{ selected.name if selected else "All trains" }}</h2>
-    {% if selected %}<p><a href="/">Show all trains</a></p>{% endif %}
-    {% if trains %}
-    {{ table(trains, catalog.lines) }}
+  <section aria-labelledby="trips-heading">
+    <h2 id="trips-heading">{{ selected.name if selected else "All trains and ferries" }}</h2>
+    {% if selected %}<p><a href="/">Show all trains and ferries</a></p>{% endif %}
+    {% if trips %}
+    {{ table(trips, catalog.lines) }}
     {% else %}
-    <p>No {{ selected.name }} trains are due in the next 30 minutes.</p>
+    <p>No {{ selected.name }} {{ selected.vehicles }} are due in the next 30 minutes.</p>
     {% endif %}
   </section>
   {% endif %}
   {% endif %}
 {% endblock %}
-{% block notes %}{{ delay_note("at a train's next stop") }}{% endblock %}
+{% block notes %}{{ delay_note("at the next stop") }}{% endblock %}

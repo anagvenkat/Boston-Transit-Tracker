@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from train_delays.delays import HORIZON, Line, Train, parse_lines, parse_trains
+from train_delays.delays import HORIZON, Line, Trip, parse_lines, parse_trips
 from train_delays.places import Stop, parse_stops
 
 BASE_URL = "https://api-v3.mbta.com"
@@ -16,7 +16,7 @@ REFRESH = timedelta(seconds=30)
 CATALOG_REFRESH = timedelta(days=1)
 STATION_HORIZON = timedelta(hours=2)
 FORGET_AFTER = timedelta(minutes=5)
-TRAIN_ROUTE_TYPES = "0,1,2"  # Light rail, subway and commuter rail
+ROUTE_TYPES = "0,1,2,3,4"  # Light rail, subway, commuter rail, bus and ferry
 
 log = logging.getLogger(__name__)
 
@@ -28,10 +28,19 @@ class Catalog:
     lines: dict[str, Line]
     stops: dict[str, Stop]
 
+    @property
+    def main_lines(self) -> list[Line]:
+        """Everything but buses. Fetching all 150 bus routes at once takes about 18 MB."""
+        return [line for line in self.lines.values() if not line.is_bus]
+
+    @property
+    def stations(self) -> list[Stop]:
+        return [stop for stop in self.stops.values() if not stop.bus_only]
+
 
 @dataclass(frozen=True)
 class Snapshot:
-    trains: list[Train]
+    trips: list[Trip]
     fetched_at: datetime
 
 
@@ -82,12 +91,12 @@ class Feed:
         return await self._catalog.latest()
 
     def lines(self, lines: list[Line]) -> Cached[Snapshot]:
-        """Every train on these lines, at its next stop."""
+        """Every trip on these lines, at its next stop."""
         return self._board("filter[route]", ",".join(line.id for line in lines), HORIZON)
 
     def stop(self, stop: Stop) -> Cached[Snapshot]:
-        """Every train due at this stop."""
-        return self._board("filter[stop]", stop.id, STATION_HORIZON)
+        """Every trip due at this stop."""
+        return self._board("filter[stop]", ",".join(stop.ids), STATION_HORIZON)
 
     def _board(self, filter: str, ids: str, horizon: timedelta) -> Cached[Snapshot]:
         self._forget_unwatched_boards()
@@ -95,7 +104,7 @@ class Feed:
         async def fetch(now: datetime) -> Snapshot:
             params = {filter: ids, "include": "schedule,stop,trip"}
             predictions = await self._get("/predictions", params)
-            return Snapshot(parse_trains(predictions, now, horizon), now)
+            return Snapshot(parse_trips(predictions, now, horizon), now)
 
         return self._boards.setdefault((filter, ids), Cached(fetch, REFRESH, self._clock))
 
@@ -107,13 +116,13 @@ class Feed:
 
     async def _fetch_catalog(self, now: datetime) -> Catalog:
         routes, stops = await asyncio.gather(
-            self._get("/routes", {"filter[type]": TRAIN_ROUTE_TYPES}),
+            self._get("/routes", {"filter[type]": ROUTE_TYPES}),
             self._get(
                 "/stops",
                 {
-                    "filter[route_type]": TRAIN_ROUTE_TYPES,
+                    "filter[route_type]": ROUTE_TYPES,
                     "include": "parent_station",
-                    "fields[stop]": "name,municipality,vehicle_type",
+                    "fields[stop]": "name,municipality,vehicle_type,latitude,longitude",
                 },
             ),
         )

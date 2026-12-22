@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Search | Boston train delays{% endblock %}
+{% block title %}Search | Boston transit delays{% endblock %}
 {% block script %}{% endblock %}
 {% block main %}
   {% if missing %}
-  <h1>Station not found</h1>
-  <p>There is no station at this address. Search for it by name above.</p>
+  <h1>Stop not found</h1>
+  <p>There is no stop at this address. Search for it by name above.</p>
   {% elif not (stops or lines) %}
   <h1>No matches{% if query %} for “{{ query }}”{% endif %}</h1>
   <p>Try fewer words, or just the start of the name.</p>
   {% else %}
   <h1>Matches for “{{ query }}”</h1>
   {% if lines %}
-  <h2>Lines</h2>
+  <h2>Lines and routes</h2>
   <ul class="results">
-    {% for line in lines %}<li><a href="/?line={{ line.id|urlencode }}"><span class="swatch" style="background: {{ line.color }}"></span>{{ line.name }}</a></li>
+    {% for line in lines %}<li><a href="/?line={{ line.id|urlencode }}"><span class="swatch" style="background: {{ line.color }}"></span>{{ line.name }}</a>{% if line.route %} <span class="muted">{{ line.route }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
   {% endif %}
   {% if stops %}
-  <h2>Stations</h2>
+  <h2>Stations and stops</h2>
   <ul class="results">
     {% for stop in stops %}<li><a href="/stop/{{ stop.id|urlencode }}">{{ stop.name }}</a> <span class="muted">{{ stop.summary }}</span></li>
     {% endfor %}

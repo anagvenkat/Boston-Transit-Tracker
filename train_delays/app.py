@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="Boston train delays", lifespan=lifespan)
+app = FastAPI(title="Boston transit delays", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
@@ -50,21 +50,37 @@ async def board(request: Request, line: str = ""):
     catalog = await feed.catalog()
     if catalog is None:
         return unavailable(request)
-    source = feed.lines(list(catalog.lines.values()))
-    snapshot = await source.latest()
     selected = catalog.lines.get(line)
-    trains = snapshot.trains if snapshot else []
+    source = feed.lines([selected] if selected and selected.is_bus else catalog.main_lines)
+    snapshot = await source.latest()
+    trips = snapshot.trips if snapshot else []
     context = {
         "catalog": catalog,
         "snapshot": snapshot,
         "failing": source.failing,
         "selected": selected,
-        "summaries": summarize(catalog.lines.values(), trains),
-        "trains": worst_first(t for t in trains if selected is None or t.line_id == selected.id),
+        "summaries": summarize(catalog.main_lines, trips),
+        "trips": worst_first(t for t in trips if selected is None or t.line_id == selected.id),
     }
     return templates.TemplateResponse(
         request, "board.html", context, status_code=200 if snapshot else 503
     )
+
+
+@app.get("/buses", response_class=HTMLResponse)
+async def bus_routes(request: Request):
+    catalog = await request.app.state.feed.catalog()
+    if catalog is None:
+        return unavailable(request)
+    buses = [line for line in catalog.lines.values() if line.is_bus]
+    groups = {
+        "Silver Line": [b for b in buses if b.name.startswith("Silver Line")],
+        "Frequent routes": [
+            b for b in buses if b.frequent and not b.name.startswith("Silver Line")
+        ],
+        "Other routes": [b for b in buses if not b.frequent],
+    }
+    return templates.TemplateResponse(request, "buses.html", {"catalog": catalog, "groups": groups})
 
 
 @app.get("/stop/{stop_id}", response_class=HTMLResponse)
@@ -85,8 +101,8 @@ async def stop_board(request: Request, stop_id: str):
         "failing": source.failing,
         "stop": stop,
         # The MBTA can add a line before the catalog is next refreshed.
-        "trains": next_departures(
-            t for t in (snapshot.trains if snapshot else []) if t.line_id in catalog.lines
+        "trips": next_departures(
+            t for t in (snapshot.trips if snapshot else []) if t.line_id in catalog.lines
         ),
     }
     return templates.TemplateResponse(
@@ -100,7 +116,7 @@ async def search_page(request: Request, q: str = ""):
     if catalog is None:
         return unavailable(request)
     everything = [*catalog.stops.values(), *catalog.lines.values()]
-    stops = search(q, catalog.stops.values())
+    stops = sorted(search(q, catalog.stops.values()), key=lambda stop: stop.bus_only)
     lines = search(q, catalog.lines.values())
     only = [*stops, *lines] if len(stops) + len(lines) == 1 else []
     match exact(q, everything) or next(iter(only), None):

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Buses | Boston transit delays{% endblock %}
+{% block script %}{% endblock %}
+{% block main %}
+  <h1>Buses</h1>
+  <p>Pick a route to see how its buses are running, or search for a stop above.</p>
+  {% for title, routes in groups.items() if routes %}
+  <h2>{{ title }}</h2>
+  <ul class="results routes">
+    {% for line in routes %}<li><a href="/?line={{ line.id|urlencode }}"><span class="badge" style="background: {{ line.color }}; color: {{ line.text_color }}">{{ line.name }}</span> {{ line.route }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+{% endblock %}
