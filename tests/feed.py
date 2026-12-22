@@ -9,24 +9,85 @@ def at(minutes: float) -> str:
     return (NOW + timedelta(minutes=minutes)).isoformat()
 
 
+def route(id, name, color, order, type, number="", description=""):
+    return {
+        "id": id,
+        "type": "route",
+        "attributes": {
+            "long_name": name,
+            "color": color,
+            "text_color": "FFFFFF",
+            "sort_order": order,
+            "type": type,
+            "short_name": number,
+            "description": description,
+        },
+    }
+
+
 def routes() -> dict:
-    def route(id, name, color, order):
+    return {
+        "data": [
+            route("CR-Worcester", "Framingham/Worcester Line", "80276C", 20, 2),
+            route("Red", "Red Line", "DA291C", 10, 1),
+            route("Boat-F4", "Charlestown Ferry", "008EAA", 30, 4),
+            route("741", "Logan Airport - South Station", "7C878E", 40, 3, "SL1", "Frequent Bus"),
+            route("1", "Harvard Square - Nubian Station", "FFC72C", 50, 3, "1", "Frequent Bus"),
+            route("708", "Beth Israel - Andrew Station", "FFC72C", 60, 3, "CT3", "Local Bus"),
+        ]
+    }
+
+
+def stops() -> dict:
+    stations = {
+        "place-pktrm": ("Park Street", "Boston", [0, 1]),
+        "place-sstat": ("South Station", "Boston", [1, 2]),
+        "place-harsq": ("Harvard", "Cambridge", [1, 3]),
+        "place-hvard": ("Harvard Avenue", "Boston", [0]),
+        "place-stndy": ("South Street", "Boston", [0]),
+        "place-state": ("State", "Boston", [1]),
+        "place-jfk": ("JFK/UMass", "Boston", [1, 2]),
+    }
+
+    def bus_stop(id, name, latitude):
         return {
             "id": id,
-            "type": "route",
+            "type": "stop",
             "attributes": {
-                "long_name": name,
-                "color": color,
-                "text_color": "FFFFFF",
-                "sort_order": order,
+                "name": name,
+                "municipality": "Boston",
+                "vehicle_type": 3,
+                "latitude": latitude,
+                "longitude": -71.1,
             },
+            "relationships": {"parent_station": {"data": None}},
         }
 
     return {
         "data": [
-            route("CR-Worcester", "Framingham/Worcester Line", "80276C", 20),
-            route("Red", "Red Line", "DA291C", 10),
-        ]
+            bus_stop("62", "Washington St @ Williams St", 42.3300),
+            bus_stop("63", "Washington St @ Williams St", 42.3301),
+            bus_stop("61187", "Washington St @ Williams St", 42.3000),
+            bus_stop("187", "Harvard St @ Park Rd", 42.3400),
+            *(
+                {
+                    "id": f"{id}-{type}",
+                    "type": "stop",
+                    "attributes": {"name": name, "municipality": town, "vehicle_type": type},
+                    "relationships": {"parent_station": {"data": {"type": "stop", "id": id}}},
+                }
+                for id, (name, town, types) in stations.items()
+                for type in types
+            ),
+        ],
+        "included": [
+            {
+                "id": id,
+                "type": "stop",
+                "attributes": {"name": name, "municipality": town, "vehicle_type": None},
+            }
+            for id, (name, town, _) in stations.items()
+        ],
     }
 
 

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "trips.html" import delay_note, minutes, outage, stripes, table, updated with context %}
+{% block title %}{{ stop.name }} | Boston transit delays{% endblock %}
+{% block main %}
+<div class="sign">
+  <h1>{{ stop.name }}</h1>
+  <p>{{ stop.summary }}</p>
+  {{ updated(snapshot) }}
+</div>
+{{ stripes(here) }}
+<div class="content">
+  {{ outage(snapshot, failing) }}
+  {% if trips %}
+  <h2>Next to arrive</h2>
+  {{ table(trips, catalog.lines, snapshot.fetched_at, at_stop=true) }}
+  <p class="muted">Up to three trips are shown for each destination on each line.</p>
+  {% elif snapshot %}
+  <p>The MBTA isn't predicting anything here in the next two hours. Its <a href="https://www.mbta.com/stops/{{ stop.id|urlencode }}">page for this stop</a> has the timetable.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block notes %}{{ delay_note("at this stop") }}{% endblock %}

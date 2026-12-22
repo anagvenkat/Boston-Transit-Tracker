@@ -1,10 +1,16 @@
 from feed import NOW, predictions, routes, stop_call
 
-from train_delays.delays import parse_lines, parse_trains, summarize, worst_first
+from train_delays.delays import (
+    next_departures,
+    parse_lines,
+    parse_trips,
+    summarize,
+    worst_first,
+)
 
 
 def trains(*calls):
-    return parse_trains(predictions(*calls), NOW)
+    return parse_trips(predictions(*calls), NOW)
 
 
 def test_delay_is_predicted_minus_scheduled_at_the_next_stop():
@@ -87,7 +93,7 @@ def test_summary_follows_mbta_line_order_and_counts_only_known_delays():
         stop_call("e", route="CR-Worcester", arr=3),
     )
     red, worcester = summarize(parse_lines(routes()), running)
-    assert (red.line.name, red.trains, red.compared, red.late, red.cancelled) == (
+    assert (red.line.name, red.trips, red.compared, red.late, red.cancelled) == (
         "Red Line", 3, 2, 1, 1,
     )  # fmt: skip
     assert red.median_delay == 4
@@ -101,4 +107,25 @@ def test_worst_first_order():
         stop_call("late", arr=9, sched_arr=0),
         stop_call("cancelled", sched_arr=9, relationship="CANCELLED"),
     )
-    assert [t.trip_id for t in worst_first(running)] == ["cancelled", "late", "early", "unknown"]
+    assert [t.id for t in worst_first(running)] == ["cancelled", "late", "early", "unknown"]
+
+
+def test_next_departures_limits_each_destination_but_not_cancellations():
+    running = trains(
+        stop_call("n4", dep=20, sched_dep=20),
+        stop_call("n1", dep=1, sched_dep=1),
+        stop_call("gone", sched_dep=2, relationship="CANCELLED"),
+        stop_call("n2", dep=5, sched_dep=5),
+        stop_call("n3", dep=9, sched_dep=9),
+        stop_call("s1", dep=25, sched_dep=25, headsign="Ashmont"),
+    )
+    assert [t.id for t in next_departures(running)] == ["n1", "gone", "n2", "n3", "s1"]
+
+
+def test_train_terminates_where_it_only_arrives():
+    [ending] = trains(stop_call(arr=3, sched_arr=3))
+    [passing] = trains(stop_call(arr=3, dep=4))
+    [cancelled] = trains(stop_call(sched_arr=3, relationship="CANCELLED"))
+    assert ending.terminates
+    assert not passing.terminates
+    assert cancelled.terminates
