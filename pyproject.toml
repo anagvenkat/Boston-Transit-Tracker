@@ -1,0 +1,28 @@
+[project]
+name = "boston-transit-tracker"
+version = "0.1.0"
+description = "A live board of how late Boston's trains are running"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "httpx",
+    "jinja2",
+    "tzdata; sys_platform == 'win32'", # Windows has no time zone database of its own.
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
